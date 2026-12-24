@@ -13,18 +13,59 @@
             :rows="3"
             class="prompt-textarea"
           />
-          <a-button
-            type="primary"
-            shape="circle"
-            class="send-button"
-            @click="handleCreateApp(createForm)"
-            :loading="createLoading"
-            :disabled="!createForm.initPrompt?.trim()"
-          >
-            <template #icon>
-              <SendOutlined />
-            </template>
-          </a-button>
+          <div class="input-actions">
+            <!-- 生成模式选择（可收缩列表） -->
+            <a-dropdown
+              v-model:open="modeMenuOpen"
+              placement="topLeft"
+              :trigger="['click']"
+            >
+              <button type="button" class="mode-selector">
+                <component :is="currentMode.icon" class="mode-selector-icon" />
+                <span class="mode-selector-label">{{ currentMode.label }}</span>
+                <DownOutlined
+                  class="mode-selector-arrow"
+                  :class="{ 'mode-selector-arrow-open': modeMenuOpen }"
+                />
+              </button>
+              <template #overlay>
+                <a-menu
+                  :selected-keys="[generationMode]"
+                  class="mode-menu"
+                  @click="handleModeSelect"
+                >
+                  <a-menu-item
+                    v-for="mode in GENERATION_MODES"
+                    :key="mode.value"
+                  >
+                    <div class="mode-menu-item">
+                      <component :is="mode.icon" class="mode-menu-icon" />
+                      <div class="mode-menu-text">
+                        <span class="mode-menu-title">{{ mode.label }}</span>
+                        <span class="mode-menu-desc">{{ mode.description }}</span>
+                      </div>
+                      <CheckOutlined
+                        v-if="generationMode === mode.value"
+                        class="mode-menu-check"
+                      />
+                    </div>
+                  </a-menu-item>
+                </a-menu>
+              </template>
+            </a-dropdown>
+            <a-button
+              type="primary"
+              shape="circle"
+              class="send-button"
+              @click="handleCreateApp(createForm)"
+              :loading="createLoading"
+              :disabled="!createForm.initPrompt?.trim()"
+            >
+              <template #icon>
+                <SendOutlined />
+              </template>
+            </a-button>
+          </div>
         </div>
       </a-form-item>
     </a-form>
@@ -139,7 +180,13 @@ import {
   updateApp,
 } from '@/api/appController.ts'
 import defaultCover from '@/assets/logo.png'
-import { SendOutlined } from '@ant-design/icons-vue'
+import {
+  ApartmentOutlined,
+  CheckOutlined,
+  DownOutlined,
+  RobotOutlined,
+  SendOutlined,
+} from '@ant-design/icons-vue'
 import AppCard from '@/components/AppCard.vue'
 
 const router = useRouter()
@@ -165,6 +212,33 @@ const createForm = reactive<API.AppAddDto>({
   initPrompt: '',
 })
 const createLoading = ref(false)
+
+// 生成模式
+type GenerationMode = 'agent' | 'workflow'
+const GENERATION_MODES = [
+  {
+    value: 'agent',
+    label: '智能体模式',
+    description: 'AI 自主规划、调用工具完成应用生成',
+    icon: RobotOutlined,
+  },
+  {
+    value: 'workflow',
+    label: '工作流模式',
+    description: '按固定流程分步生成，过程清晰可控',
+    icon: ApartmentOutlined,
+  },
+] as const
+const generationMode = ref<GenerationMode>('agent')
+const modeMenuOpen = ref(false)
+const currentMode = computed(
+  () =>
+    GENERATION_MODES.find((mode) => mode.value === generationMode.value) ??
+    GENERATION_MODES[0],
+)
+const handleModeSelect = ({ key }: { key: string }) => {
+  generationMode.value = key as GenerationMode
+}
 
 // 我的应用数据
 const myAppData = ref<API.AppVO[]>([])
@@ -464,20 +538,102 @@ onMounted(() => {
 }
 
 .prompt-textarea {
-  padding: 15px 40px 15px 15px !important;
+  padding: 14px 52px 46px 15px !important;
   width: 100%;
   resize: vertical;
   min-height: 80px;
 }
 
-.send-button {
+.input-actions {
   position: absolute;
   bottom: 10px;
   right: 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  z-index: 10;
+}
+
+.mode-selector {
+  appearance: none;
+  border: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  font-size: 13px;
+  line-height: 1;
+  color: #434343;
+  background: rgba(0, 0, 0, 0.045);
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.25s, color 0.25s;
+}
+
+.mode-selector:hover {
+  color: #1677ff;
+  background: rgba(22, 119, 255, 0.1);
+}
+
+.mode-selector-icon {
+  font-size: 14px;
+}
+
+.mode-selector-arrow {
+  font-size: 10px;
+  transition: transform 0.25s;
+}
+
+.mode-selector-arrow-open {
+  transform: rotate(180deg);
+}
+
+.mode-menu {
+  min-width: 232px;
+  padding: 6px;
+  border-radius: 10px;
+}
+
+.mode-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 2px 0;
+}
+
+.mode-menu-icon {
+  font-size: 17px;
+  color: #1677ff;
+}
+
+.mode-menu-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.mode-menu-title {
+  font-size: 14px;
+  color: #1f1f1f;
+}
+
+.mode-menu-desc {
+  font-size: 12px;
+  color: #999;
+}
+
+.mode-menu-check {
+  color: #1677ff;
+  font-size: 13px;
+}
+
+.send-button {
   width: 32px;
   height: 32px;
   min-width: 32px;
-  z-index: 10;
 }
 
 .quick-prompts {
@@ -594,6 +750,13 @@ onMounted(() => {
 
   .prompt-input-container {
     max-width: 100%;
+  }
+
+  .mode-selector {
+    height: 28px;
+    padding: 0 10px;
+    gap: 4px;
+    font-size: 12px;
   }
 }
 </style>
